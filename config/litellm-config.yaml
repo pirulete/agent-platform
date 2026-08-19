@@ -1,0 +1,61 @@
+# ──────────────────────────────────────────────────────────────
+# LiteLLM Configuration — Agent Platform
+# ──────────────────────────────────────────────────────────────
+
+# Modelos disponibles (agrega los que necesites)
+model_list:
+  # OpenAI
+  - model_name: gpt-4o
+    litellm_params:
+      model: openai/gpt-4o
+      api_key: os.environ/OPENAI_API_KEY
+
+  - model_name: gpt-4o-mini
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_key: os.environ/OPENAI_API_KEY
+
+  # Anthropic (via API directa)
+  - model_name: claude-sonnet
+    litellm_params:
+      model: anthropic/claude-sonnet-4-20250514
+      api_key: os.environ/ANTHROPIC_API_KEY
+
+  # Anthropic (via Bedrock)
+  - model_name: claude-bedrock
+    litellm_params:
+      model: bedrock/anthropic.claude-3-5-sonnet-20240620-v1:0
+      aws_access_key_id: os.environ/AWS_ACCESS_KEY_ID
+      aws_secret_access_key: os.environ/AWS_SECRET_ACCESS_KEY
+      aws_region_name: us-east-1
+
+# Router: balanceo de carga y failover
+router_settings:
+  routing_strategy: usage-based-routing-v2
+  num_retries: 3
+  retry_after: 5
+  timeout: 30
+  allowed_fails: 3
+  cooldown_time: 30
+
+# Settings generales
+litellm_settings:
+  # Master key para auth del proxy (opcional en local)
+  # master_key: sk-master-key
+
+  # ── PII Masking (Ley 21.719 Chile) ────────────────────────
+  # Sanitización de datos sensibles ANTES de enviar a proveedores
+  drop_params:
+    - messages  # No enviar historial completo si no es necesario
+
+  # Custom callback para PII filtering (ver src/middleware/pii-filter.ts)
+  # Se registra via litellm.callbacks en runtime
+
+# ──────────────────────────────────────────────────────────────
+# Model aliases para simplificar llamadas
+# ──────────────────────────────────────────────────────────────
+model_alias_map:
+  default: gpt-4o-mini
+  fast: gpt-4o-mini
+  smart: gpt-4o
+  reasoning: claude-sonnet

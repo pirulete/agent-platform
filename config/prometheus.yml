@@ -1,0 +1,25 @@
+# ──────────────────────────────────────────────────────────────
+# Prometheus Configuration — Agent Platform
+# ──────────────────────────────────────────────────────────────
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Fastify metrics (necesita @fastify/metrics o prom-client)
+  - job_name: 'agent-platform-api'
+    static_configs:
+      - targets: ['host.docker.internal:3000']
+    metrics_path: '/metrics'
+
+  # LiteLLM metrics
+  - job_name: 'litellm-proxy'
+    static_configs:
+      - targets: ['litellm:4000']
+    metrics_path: '/metrics'
+
+  # PostgreSQL (si usas postgres_exporter)
+  - job_name: 'postgresql'
+    static_configs:
+      - targets: ['host.docker.internal:5433']

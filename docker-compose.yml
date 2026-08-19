@@ -1,0 +1,88 @@
+version: '3.8'
+
+services:
+  # ── PostgreSQL ──────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: agent-platform-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-agent_platform}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - agent-net
+
+  # ── LiteLLM Proxy (PII Filter + Multi-LLM Router) ─────────
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    container_name: agent-platform-litellm
+    ports:
+      - "${LITELLM_PORT:-4000}:4000"
+    volumes:
+      - ./config/litellm-config.yaml:/app/config.yaml
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-sk-placeholder}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-sk-placeholder}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_REGION_NAME: ${AWS_REGION:-us-east-1}
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - agent-net
+
+  # ── Inngest Dev Server (Workflow Dashboard) ────────────────
+  inngest:
+    image: inngest/inngest:latest
+    container_name: agent-platform-inngest
+    ports:
+      - "${INNGEST_PORT:-8288}:8288"
+    command: ["inngest-cli", "dev", "-u", "http://host.docker.internal:3000/api/inngest"]
+    networks:
+      - agent-net
+
+  # ── Grafana (Observabilidad) ───────────────────────────────
+  grafana:
+    image: grafana/grafana:latest
+    container_name: agent-platform-grafana
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks:
+      - agent-net
+
+  # ── Prometheus (Métricas) ──────────────────────────────────
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: agent-platform-prometheus
+    ports:
+      - "${PROM_PORT:-9090}:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml
+    networks:
+      - agent-net
+
+networks:
+  agent-net:
+    driver: bridge
+
+volumes:
+  pgdata:
+  grafana-data:
